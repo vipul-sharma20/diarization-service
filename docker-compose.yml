@@ -1,0 +1,30 @@
+services:
+  diarize:
+    build: .
+    image: hotmic-diarize:latest
+    container_name: hotmic-diarize
+    restart: unless-stopped
+    environment:
+      - DIARIZE_API_TOKEN=${DIARIZE_API_TOKEN:?set in .env}
+      - HF_TOKEN=${HF_TOKEN:?set in .env}
+      - DIARIZE_MODEL=pyannote/speaker-diarization-3.1
+      - DIARIZE_IDLE_TTL=900
+      - DIARIZE_MAX_UPLOAD_MB=200
+      # Free GPU memory right after each job (so other GPU workloads can use
+      # it). Set 0 to keep the model warm and rely on the idle timer instead.
+      - DIARIZE_UNLOAD_AFTER_JOB=1
+    volumes:
+      # Persist the HF model cache so models download only once. Point this at
+      # any host path with room for the models.
+      - ./hf-cache:/models/hf
+    ports:
+      # Front this with a TLS-terminating reverse proxy; don't expose the port
+      # to the public internet directly. The bearer token guards it regardless.
+      - "8077:8077"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

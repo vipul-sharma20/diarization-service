@@ -1,0 +1,11 @@
+# torch/torchaudio come from the CUDA base image (see Dockerfile).
+pyannote.audio==3.3.2
+# pyannote 3.3.2 still calls hf_hub_download(use_auth_token=...), which
+# huggingface_hub removed in 0.26. Pin to the last version that accepts it.
+huggingface_hub==0.25.2
+onnxruntime==1.20.1
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+python-multipart==0.0.20
+soundfile==0.12.1
+numpy<2.0
