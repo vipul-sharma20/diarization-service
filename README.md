@@ -9,13 +9,59 @@ anything that can POST a WAV can use it.
 
 ## API
 
-```
-GET  /health   -> {"status","model","gpu","loaded"}
-POST /diarize  (multipart: file=<wav>, optional num_speakers/min_speakers/max_speakers)
-               -> {"segments":[{"start","end","speaker"}, ...], "model": "..."}
+### `GET /health`
+
+Liveness + readiness. No auth.
+
+```jsonc
+{ "status": "ok", "model": "pyannote/speaker-diarization-3.1", "gpu": true, "loaded": false }
 ```
 
-`POST /diarize` requires `Authorization: Bearer <DIARIZE_API_TOKEN>`.
+`loaded` is `true` while the model is resident in GPU memory (it unloads
+between jobs — see [Design](#design)).
+
+### `POST /diarize`
+
+Diarize an audio file and return speaker turns.
+
+**Auth:** `Authorization: Bearer <DIARIZE_API_TOKEN>` (required).
+
+**Request:** `multipart/form-data`
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `file` | file | yes | Audio to diarize (WAV recommended) |
+| `num_speakers` | int | no | Exact speaker count, if known |
+| `min_speakers` | int | no | Lower bound on speaker count |
+| `max_speakers` | int | no | Upper bound on speaker count |
+
+```bash
+curl -s https://diarize.example.com/diarize \
+  -H "Authorization: Bearer $DIARIZE_API_TOKEN" \
+  -F "file=@meeting.wav"
+```
+
+**Response:** `200 OK` — segments are time-ordered, in seconds.
+
+```jsonc
+{
+  "segments": [
+    { "start": 0.03, "end": 4.23, "speaker": "SPEAKER_00" },
+    { "start": 4.27, "end": 8.27, "speaker": "SPEAKER_01" }
+  ],
+  "model": "pyannote/speaker-diarization-3.1"
+}
+```
+
+**Status codes**
+
+| Code | Meaning |
+|------|---------|
+| `200` | Diarization succeeded |
+| `400` | Empty upload |
+| `401` | Missing or invalid bearer token |
+| `413` | Upload exceeds `DIARIZE_MAX_UPLOAD_MB` |
+| `429` | Another diarization is already in flight (single-flight) |
 
 ## Design
 
